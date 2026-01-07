@@ -1,0 +1,23 @@
+{
+  "Camera#1": {
+    "type": "picam",
+    "AeEnable": true,
+    "ExposureTime": 30000,
+    "AnalogueGain": 2.0
+  },
+  "Camera#2": {
+    "type": "movie",
+    "folder_": "//server-1/NewDATA/さらしなゴルフ/Videos/260105",
+    "folder": "//server-1/NewDATA/さらしなゴルフ/Videos/260105",
+    "prefix": "club",
+    "loop": false,
+    "realtime": false
+  },
+  "Camera#3": {
+    "type": "image",
+    "folder": "D:/temp/TeeupSensor/Images/test3/ball_251225",
+    "ext": "png",
+    "loop": false,
+    "realtime": false
+  }
+}

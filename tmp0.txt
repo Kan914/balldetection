@@ -1,0 +1,293 @@
+
+ball_tank 192.168.11.248:5000
+
+Ip:192.168.11.196
+Ip: 192.168.11.206
+
+カメラの情報は、
+ID: admin
+Pass: 1234
+
+================================================================
+■TODO <26/01/05>
+・int8化
+
+================================================================
+■TODO <26/01/04>
+・エッジ向け調整
+  -> OK
+
+================================================================
+■TODO <26/01/04>
+
+・クラブ + ボール中心で切り取り
+  (160x160)
+  クラブのみ対象
+  切り取りで 画面外に出る場合 スキップ
+  ボールが半分画像に含まれる場合 スキップ
+   -> 手作業で行う
+  ボールが完全に含まれる場合 ボール含める
+  ボールが完全画面外に出る場合 ボール含めない
+  -> OK
+
+・モデル変換
+  -> OK
+
+・切り取り領域と コア領域を分ける
+  -> ゴルフクラブの切り取り領域は 160
+  -> ボールの切り取り領域は 100
+  -> OK
+
+・クラブはboxで表示
+  -> OK
+
+・クラブは中BOX描画
+  -> OK
+
+・物体検出は org_imgに描画
+  -> OK
+
+・ボール判定と クラブ判定を作る
+  ・ボール判定
+  -> 従来通り
+  -> OK
+
+  ・クラブ判定
+  -> BOXの ratio以上が 中BOXに完全に含まれているかどうか
+    -> ratio=0.55
+  -> OK
+
+================================================================
+■TODO <25/12/29>
+・クラブ + ボール中心で切り取り
+  (160x160)
+  クラブのみ対象
+  切り取りで 画面外に出る場合 スキップ
+  ボールが半分画像に含まれる場合 スキップ
+   -> 手作業で行う
+  ボールが完全に含まれる場合 ボール含める
+  ボールが完全画面外に出る場合 ボール含めない
+  -> OK
+
+================================================================
+■TODO <25/12/28>
+・ncnn環境
+  VS2017開発環境
+  cmake 4.2.1
+
+cd D:\temp\protobuf-3.11.2
+mkdir protobuf_build
+cd protobuf_build
+cmake -A x64 -DCMAKE_INSTALL_PREFIX=%cd%/install -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_MSVC_STATIC_RUNTIME=OFF ../cmake
+cmake --build . --config Release -j 2
+cmake --build . --config Release --target install
+
+
+cd D:\temp
+git clone --recursive https://github.com/Tencent/ncnn.git
+cd ncnn
+mkdir build
+cd build
+!cmake -A x64 -DCMAKE_INSTALL_PREFIX=%cd%/install -Dprotobuf_DIR=D:/temp/protobuf-3.11.2/protobuf_build/install/cmake -DNCNN_VULKAN=ON ..
+cmake -A x64 -DCMAKE_INSTALL_PREFIX=%cd%/install -Dprotobuf_DIR=D:/temp/protobuf-3.11.2/protobuf_build/install/cmake -DNCNN_VULKAN=ON -DNCNN_BUILD_TOOLS=ON ..
+cmake --build . --config Release -j 2
+cmake --build . --config Release --target install
+
+cmakeをアップデートする事でビルドまでできました
+しかし onnx2ncnn というツールを使いたかったのですが onnx2ncnn.cpp はありますが ビルド成果物には onnx2ncnn.exe がありません
+
+tools/CMakeLists.txt
+add_subdirectory(onnx) #wada
+
+================================================================
+■TODO <25/12/28>
+・int8
+
+・実行
+from ultralytics import YOLO
+
+model = YOLO("./v8n/golfball.pt")
+model.export(
+	format="onnx",
+	imgsz=320,
+	opset=13,
+	simplify=True,
+	dynamic=False,
+	device='cpu'
+	)
+
+・出力
+Ultralytics 8.3.240  Python-3.10.6 torch-2.9.1+cpu CPU (Intel Core(TM) i9-9900K 3.60GHz)
+Model summary (fused): 72 layers, 11,125,971 parameters, 0 gradients, 28.4 GFLOPs
+
+PyTorch: starting from 'v8n\golfball.pt' with input shape (1, 3, 320, 320) BCHW and output shape(s) (1, 5, 2100) (21.5 MB)
+
+ONNX: starting export with onnx 1.20.0 opset 13...
+ONNX: slimming with onnxslim 0.1.80...
+ONNX: export success  1.2s, saved as 'v8n\golfball.onnx' (42.6 MB)
+
+Export complete (1.5s)
+Results saved to D:\temp\TeeupSensor\raspi\BallSensor\v8n
+Predict:         yolo predict task=detect model=v8n\golfball.onnx imgsz=320
+Validate:        yolo val task=detect model=v8n\golfball.onnx imgsz=320 data=D:/temp/TeeupSensor/Images/golf_ball_v1i/data.yaml
+Visualize:       https://netron.app
+
+・実行
+pip install onnxsim
+python -m onnxsim v8n/golfball.onnx v8n/golfball-sim.onnx
+
+・出力
+Simplifying...
+Finish! Here is the difference:
+┏━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━┓
+┃            ┃ Original Model ┃ Simplified Model ┃
+┡━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━┩
+│ Add        │ 8              │ 8                │
+│ Concat     │ 19             │ 19               │
+│ Constant   │ 144            │ 143              │
+│ Conv       │ 64             │ 64               │
+│ Div        │ 1              │ 1                │
+│ MaxPool    │ 3              │ 3                │
+│ Mul        │ 58             │ 58               │
+│ Reshape    │ 5              │ 5                │
+│ Resize     │ 2              │ 2                │
+│ Sigmoid    │ 58             │ 58               │
+│ Slice      │ 2              │ 2                │
+│ Softmax    │ 1              │ 1                │
+│ Split      │ 9              │ 9                │
+│ Sub        │ 2              │ 2                │
+│ Transpose  │ 1              │ 1                │
+│ Model Size │ 42.6MiB        │ 42.5MiB          │
+└────────────┴────────────────┴──────────────────┘
+
+・
+onnx2ncnn v8n/golfball-sim.onnx v8n/golfball.param v8n/golfball.bin
+
+・onnx2ncnn使わず pnnxで行う
+cd v8n
+yolo export model=golfball.pt format=torchscript imgsz=640
+pnnx golfball.torchscript inputshape=[1,3,640,640]
+ncnnoptimize golfball.ncnn.param golfball.ncnn.bin golfball-opt.param golfball-opt.bin 65536
+  -> これで fp32になるぽい
+
+NCNN Python バインディングを使ったコードを作成してください
+C++ サンプルコードを作成してください
+
+まだC++処理を実施できていませんが このままint8量子化まで進めた場合 fp32と比較してどこまで高速化が可能でしょうか?
+現在はpythonによる実行で 1回の推論に1.5秒かかっています
+
+チラつきを最小限に抑えるため 計算処理の高速化が必要ぽいです
+現在の計算時間は 1.5秒程度です
+
+ChatGPTによるおすすめルートは以下の通りです
+
+1. まず C++ FP32 で動かす
+  -> ここで 0.3〜0.5秒を確認
+
+2. 次に FP16（optimize=1）
+  -> 0.25〜0.3 秒
+
+3. 最後に INT8（PTQ）
+  -> 0.1 秒台
+
+================================================================
+■TODO <25/12/27>
+・Tee設定
+<15>
+  "TeePos": [338,179,366,220]
+<16>
+  "TeePos": [310,194,341,240]
+<17>
+  "TeePos": [271,223,302,268]
+<18>
+  "TeePos": [300,162,324,198]
+  "TeePos": [316,159,341,197]
+
+・packageビルド準備
+  sudo apt update
+  sudo apt install -y libcap-dev
+
+・packageのダウンロード
+  mkdir ~/pip_packages
+  pip download numpy opencv-python ncnn ultralytics ultralytics-thop -d ~/pip_packages
+  pip download picamera2 -d ~/pip_packages
+  pip download pillow -d ~/pip_packages
+
+・packageのインストール
+  pip install --no-index --find-links=~/pip_packages ultralytics ncnn opencv-python numpy --break-system-packages
+  pip install --no-index --find-links=~/pip_packages picamera2 --break-system-packages
+  pip install --no-index --find-links=~/pip_packages pillow --break-system-packages
+
+・aptのダウンロード
+  sudo dpkg -i *.deb
+  apt-rdepends cython3 | grep -v "^ " | xargs apt download
+
+・aptのインストール
+  cd ~/apt_pkg
+  sudo dpkg -i *.deb
+
+・サービス一覧表示
+systemctl list-unit-files -t service
+sudo systemctl stop teeup-led.service
+
+sudo vi /etc/systemd/system/teeup-led.service
+sudo systemctl daemon-reload
+sudo systemctl restart teeup-led.service
+
+python3 /home/pi/apppi/test2/teeupLED13.py
+
+================================================================
+■TODO <25/12/18>
+・raspi対応
+https://docs.ultralytics.com/ja/guides/raspberry-pi/#cli
+
+pip install ncnn
+pip install ultralytics --break-system-packages
+
+# Export a YOLO PyTorch model to NCNN format
+from ultralytics import YOLO
+
+# Load a YOLO11n PyTorch model
+model = YOLO("./weights/golfball/golfballs.pt")
+model = YOLO("./weights/golfball/golfballn.pt")
+  -> ファイル名が yolov5n.pt 等になっていると標準モデルに差し替えられてしまう可能性があるので golfballn.pt に変更しておく
+
+# Export the model to NCNN format
+model.export(format="ncnn")
+
+・推論
+# Load the exported NCNN model
+ncnn_model = YOLO("golfballs_ncnn_model")
+
+# Run inference
+results = ncnn_model("https://ultralytics.com/images/bus.jpg")
+
+cmake -D NCNN_DISABLE_RTTI=OFF -D NCNN_BUILD_TOOLS=ON -D NCNN_INT8=ON -D CMAKE_TOOLCHAIN_FILE=../toolchains/aarch64-linux-gnu.toolchain.cmake ..
+
+!onnx2ncnn model.onnx model.param model.bin
+cd s_ncnn_model
+pnnx ../golfballs.onnx model.ncnn.param model.ncnn.bin
+pnnx golfballs.onnx
+
+・コマンドラインで推論
+yolo predict model=./weights/golfball/golfballs_ncnn_model source=../Images/test1/300_0.mp4
+
+<nstall ncnn deep learning framework on a Raspberry Pi 4.>
+https://qengineering.eu/install-ncnn-on-raspberry-pi-4.html
+
+ Please note also the folder with the examples.
+ 例の入ったフォルダにも注意してください
+
+ Many different types of deep learning are covered here.
+ ここでは、さまざまな種類のディープラーニングが取り上げられています
+
+ The references to the actual deep learning models can sometimes cause errors due to version changes in the ncnn library.
+ 実際のディープラーニングモデルへの参照は、NCNNライブラリのバージョン変更によりエラーを引き起こすことがある。
+
+ We recently received the following repository from nihui with the latest models:
+ 最近、nihui から最新のモデルを含む次のリポジトリを受け取りました: 
+
+  https://github.com/nihui/ncnn-assets/tree/master/models.
+
+  https://github.com/Tencent/ncnn.git
+

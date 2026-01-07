@@ -1,0 +1,56 @@
+
+================================================================
+■TODO <25/12/18>
+・raspi対応
+https://docs.ultralytics.com/ja/guides/raspberry-pi/#cli
+
+pip install ncnn
+pip install ultralytics --break-system-packages
+
+# Export a YOLO PyTorch model to NCNN format
+from ultralytics import YOLO
+
+# Load a YOLO11n PyTorch model
+model = YOLO("./weights/golfball/golfballs.pt")
+model = YOLO("./weights/golfball/golfballn.pt")
+  -> ファイル名が yolov5n.pt 等になっていると標準モデルに差し替えられてしまう可能性があるので golfballn.pt に変更しておく
+
+# Export the model to NCNN format
+model.export(format="ncnn")
+
+・推論
+# Load the exported NCNN model
+ncnn_model = YOLO("golfballs_ncnn_model")
+
+# Run inference
+results = ncnn_model("https://ultralytics.com/images/bus.jpg")
+
+cmake -D NCNN_DISABLE_RTTI=OFF -D NCNN_BUILD_TOOLS=ON -D NCNN_INT8=ON -D CMAKE_TOOLCHAIN_FILE=../toolchains/aarch64-linux-gnu.toolchain.cmake ..
+
+!onnx2ncnn model.onnx model.param model.bin
+cd s_ncnn_model
+pnnx ../golfballs.onnx model.ncnn.param model.ncnn.bin
+pnnx golfballs.onnx
+
+・コマンドラインで推論
+yolo predict model=./weights/golfball/golfballs_ncnn_model source=../Images/test1/300_0.mp4
+
+<nstall ncnn deep learning framework on a Raspberry Pi 4.>
+https://qengineering.eu/install-ncnn-on-raspberry-pi-4.html
+
+ Please note also the folder with the examples.
+ 例の入ったフォルダにも注意してください
+
+ Many different types of deep learning are covered here.
+ ここでは、さまざまな種類のディープラーニングが取り上げられています
+
+ The references to the actual deep learning models can sometimes cause errors due to version changes in the ncnn library.
+ 実際のディープラーニングモデルへの参照は、NCNNライブラリのバージョン変更によりエラーを引き起こすことがある。
+
+ We recently received the following repository from nihui with the latest models:
+ 最近、nihui から最新のモデルを含む次のリポジトリを受け取りました: 
+
+  https://github.com/nihui/ncnn-assets/tree/master/models.
+
+  https://github.com/Tencent/ncnn.git
+
